@@ -237,6 +237,11 @@ _validate() {
 
   # allow single dot for full-home persist
   _validate_fmt PERSIST      '^(\.|\.?[a-zA-Z0-9][a-zA-Z0-9._/-]*)$'  "relative path (.app-data)"
+  # run creates the host parents of nested entries - they must stay under HOME
+  local _ps
+  for _ps in ${PERSIST[@]+"${PERSIST[@]}"}; do
+    [[ "${_ps}" != *".."* ]] || die "PERSIST: path traversal in '${_ps}'"
+  done
   _validate_fmt ALLOW_ENV    '^[A-Za-z_][A-Za-z_0-9]*$'           "ENV_VAR_NAME"
   _validate_fmt SET_ENV      '^[A-Za-z_][A-Za-z_0-9]*=.+$'       "VAR=VALUE"
 

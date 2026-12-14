@@ -123,6 +123,7 @@ ALLOW_FILESYSTEM=(/./home)
 ALLOW_FILESYSTEM=("${root}/home/.")
 ALLOW_FILESYSTEM=(xdg-download/../..)
 ALLOW_ENV=(LD_PRELOAD)
+PERSIST=(.app/../../outside)
 NEED_PORTAL=yes
 EOF
   _conf "${root}" app 'APP_ID="org.example.App"' 'ALLOW_FILESYSTEM=(xdg-download "~/Documents:ro")'
@@ -159,6 +160,25 @@ _run_contract() {
   grep -qx 'run --sandbox --session-bus org.example.App' "${log}" \
     && grep -qx 'set devices camera org.example.App yes' "${log}" \
     && ! grep -qx 'set devices camera org.example.App no' "${log}"
+}
+
+_persist_contract() {
+  local root="$1" log home kind
+  _make_repo "${root}"; echo org.example.App > "${root}/installed"; log="${root}/flatpak.log"; home="${root}/home"
+  _conf "${root}" app 'APP_ID="org.example.App"' 'PERSIST=(.a/b/c .d)'
+  _adamas "${root}" run app >/dev/null || return 1
+  grep -qx 'run --sandbox --persist=.a/b/c --persist=.d org.example.App' "${log}" || return 1
+  [[ -d "${home}/.a/b" && ! -e "${home}/.a/b/c" && ! -e "${home}/.d" ]] || return 1
+  mkdir "${root}/outside"
+  for kind in file link; do
+    rm -rf "${home}/.a/b"; : > "${log}"
+    if [[ "${kind}" == file ]]; then : > "${home}/.a/b"; else ln -s "${root}/outside" "${home}/.a/b"; fi
+    grep -q 'is not a plain directory' <<< "$(_adamas "${root}" run app 2>&1)" && [[ ! -s "${log}" ]] || return 1
+  done
+  [[ -z "$(ls -A "${root}/outside")" ]] || return 1
+  rm -rf "${home}/.a/b"
+  printf '#!/bin/sh\n"%s" "$@"; exit 1\n' "$(command -v mkdir)" > "${root}/bin/mkdir"; chmod +x "${root}/bin/mkdir"
+  _adamas "${root}" run app >/dev/null && [[ -d "${home}/.a/b" ]]
 }
 
 _portal_contract() {
@@ -273,7 +293,8 @@ _watch_contract() {
 
 _shipped_contract() {
   local root="$1" conf name out
-  _make_repo "${root}"; echo org.mozilla.firefox > "${root}/installed"
+  _make_repo "${root}"
+  find "${_dir}/apps" -name '*.conf' -exec sed -n 's/^APP_ID="\(.*\)"$/\1/p' {} + | sort -u > "${root}/installed"
   cp -a "${_dir}/apps/." "${root}/repo/apps/"; chmod -R go-w "${root}/repo/apps"
   # every shipped config passes validation
   while IFS= read -r conf; do
@@ -282,6 +303,15 @@ _shipped_contract() {
     out=$(_adamas "${root}" verify "${name}" 2>&1) || true
     grep -q "verifying ${name}" <<< "${out}" || { echo "${name}: ${out}"; return 1; }
   done < <(find "${root}/repo/apps" -name '*.conf')
+  # every Firefox profile starts on and persists only its own dirs
+  for conf in "${root}"/repo/apps/firefox.conf "${root}"/repo/apps/webapps/*.conf; do
+    # shellcheck source=/dev/null
+    ( source "${conf}"; own=".mozilla/firefox/${HOOK_NAME}"
+      [[ " ${APP_ARGS[*]} " == *" --profile ${HOME}/${own} "* && " ${PERSIST[*]} " == *" ${own} "* ]] || exit 1
+      for p in "${PERSIST[@]}"; do
+        [[ "${p}" != *mozilla* || "${p}" == "${own}" || "${p}" == ".cache/${own#.}" ]] || exit 1
+      done ) || { echo "${conf}"; return 1; }
+  done
 }
 
 _tmpdir=$(mktemp -d)
@@ -303,6 +333,7 @@ _test "shipped configs are valid" _shipped_contract "${_tmpdir}/shipped"
 
 _section sandbox
 _test "run compiles flags, sanitizes env, resets portals" _run_contract "${_tmpdir}/run"
+_test "nested PERSIST gets its host mount point" _persist_contract "${_tmpdir}/persist"
 _test "one portal policy per app id" _portal_contract "${_tmpdir}/portal"
 
 _section route

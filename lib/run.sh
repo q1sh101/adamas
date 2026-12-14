@@ -115,6 +115,20 @@ adamas_run() {
     die "ALLOW_DBUS_CALL needs a flatpak with --dbus-call (fork: q1sh101/flatpak, branch add-dbus-call-option) - drop it or use NEED_PORTAL=true"
   fi
 
+  # --- persist mount points ---
+  # flatpak skips a bind whose host parent is missing and follows a symlinked one
+  local _item _parent _part
+  for _item in ${PERSIST[@]+"${PERSIST[@]}"}; do
+    _parent="${HOME}"
+    while IFS= read -r -d / _part; do
+      _parent+="/${_part}"
+      [[ ! -L "${_parent}" && ( -d "${_parent}" || ! -e "${_parent}" ) ]] \
+        || die "PERSIST ${_item}: ${_parent} is not a plain directory"
+      [[ -d "${_parent}" ]] || mkdir "${_parent}" 2>/dev/null || [[ -d "${_parent}" && ! -L "${_parent}" ]] \
+        || die "PERSIST ${_item}: cannot create ${_parent}"
+    done <<< "${_item}"
+  done
+
   # --- portal policy (one policy per APP_ID, fail closed on conflict) ---
   local _pf _lock_fd _sig _live _pid _conf _pshare _psig _running _wanted
   _pf="$(_portal_state)"

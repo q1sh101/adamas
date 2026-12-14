@@ -302,13 +302,14 @@ nesting are ignored.
 
 ```sh
 APP_ID="org.mozilla.firefox"
+APP_ARGS=(--profile "${HOME}/.mozilla/firefox/main")
 
 ALLOW_SHARE=(network)
 ALLOW_SOCKET=(wayland pulseaudio)
 ALLOW_DEVICE=(dri)
 ALLOW_FILESYSTEM=(xdg-download)
 
-PERSIST=(.mozilla .config/mozilla .cache/mozilla .local/share/mozilla)
+PERSIST=(.mozilla/firefox/main .cache/mozilla/firefox/main)
 
 SET_ENV=(GTK_THEME=Adwaita:dark)
 ALLOW_ENV=(DESKTOP_STARTUP_ID XDG_ACTIVATION_TOKEN MOZ_APP_REMOTINGNAME)
@@ -356,8 +357,9 @@ A config is sourced as shell code, so it is checked before it runs:
 ```
 
 Values are validated too: enums for sockets and devices, reverse-DNS for
-`APP_ID`, no path traversal or overly broad paths in `ALLOW_FILESYSTEM`, and a
-block-list for loader environment variables such as `LD_PRELOAD`.
+`APP_ID`, no path traversal or overly broad paths in `ALLOW_FILESYSTEM`, no
+path traversal in `PERSIST`, and a block-list for loader environment variables
+such as `LD_PRELOAD`.
 
 ## memory
 
@@ -399,9 +401,11 @@ RAM by default, disk only if you name it:
   └───────────────────────────────────────────────────────────────┘
 ```
 
-Configs that share one `APP_ID` share one Flatpak home and one portal
-permission store. Separate profiles under the same app id are UI isolation, not
-a security boundary.
+Configs that share one `APP_ID` share one Flatpak home on disk and one portal
+permission store, but only `PERSIST` paths are mounted: a config that persists
+just its own profile never sees a sibling's. A taken-over sibling with a session
+bus can still reach them through Flatpak.Spawn. `run` creates missing parents of
+nested `PERSIST` paths and refuses a file or symlink in their place.
 
 ## trace
 
