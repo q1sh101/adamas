@@ -187,11 +187,11 @@ id and decides under a `flock`.
   │   ┌─────────────────┬────────┬────────────┬───────────────────┐   │
   │   │     instance    │ camera │ screencast │     microphone    │   │
   │   ├─────────────────┼────────┼────────────┼───────────────────┤   │
-  │   │ firefox-discord │  yes   │    yes     │         no        │   │
-  │   │ firefox-netflix │   no   │     no     │         no        │   │
+  │   │      loose      │  yes   │    yes     │         no        │   │
+  │   │      strict     │   no   │     no     │         no        │   │
   │   ├─────────────────┼────────┼────────────┼───────────────────┤   │
   │   │  store, both up │  yes   │    yes     │         no        │   │
-  │   │  discord exits  │   no   │     no     │         no        │   │
+  │   │   loose exits   │   no   │     no     │         no        │   │
   │   └─────────────────┴────────┴────────────┴───────────────────┘   │
   │                                                                   │
   └───────────────────────────────────────────────────────────────────┘
@@ -401,11 +401,11 @@ RAM by default, disk only if you name it:
   └───────────────────────────────────────────────────────────────┘
 ```
 
-Configs that share one `APP_ID` share one Flatpak home on disk and one portal
-permission store, but only `PERSIST` paths are mounted: a config that persists
-just its own profile never sees a sibling's. A taken-over sibling with a session
-bus can still reach them through Flatpak.Spawn. `run` creates missing parents of
-nested `PERSIST` paths and refuses a file or symlink in their place.
+Configs that share one `APP_ID` share one Flatpak home and one portal permission
+store, but only `PERSIST` paths are mounted: a config that persists just its own
+profile never sees a sibling's. A taken-over sibling with a bus still reaches
+them through Flatpak.Spawn, one without a bus cannot. `run` creates missing
+parents of nested `PERSIST` paths and refuses a file or symlink in their place.
 
 ## trace
 
@@ -558,9 +558,9 @@ are skipped, not failed.
   │                        Requirements                               │
   ├───────────────────────────────────────────────────────────────────┤
   │                                                                   │
-  │   flatpak >= 1.14.10                                              │
-  │   flatpak 1.15 requires >= 1.15.10                                │
-  │   flatpak 1.16+ recommended                                       │
+  │   flatpak >= 1.18.6                                               │
+  │   flatpak 1.19 requires >= 1.19.4                                 │
+  │   older releases: Flatpak.Spawn sandbox escape - adamas refuses   │
   │                                                                   │
   │   portal access:                                                  │
   │     NEED_PORTAL=true      coarse  - any portal call (vanilla)     │

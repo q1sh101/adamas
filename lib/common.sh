@@ -37,14 +37,14 @@ _require_safe_flatpak() {
 
   local safe=false
   if   (( major > 1 ));                                 then safe=true
-  elif (( major == 1 && minor >= 16 ));                 then safe=true
-  elif (( major == 1 && minor == 15 && patch >= 10 ));  then safe=true
-  elif (( major == 1 && minor == 14 && patch >= 10 ));  then safe=true
+  elif (( major == 1 && minor >= 20 ));                 then safe=true
+  elif (( major == 1 && minor == 19 && patch >= 4 ));   then safe=true
+  elif (( major == 1 && minor == 18 && patch >= 6 ));   then safe=true
   fi
 
   if ! ${safe}; then
-    local min="1.14.10"
-    (( major == 1 && minor == 15 )) && min="1.15.10"
+    local min="1.18.6"
+    (( major == 1 && minor == 19 )) && min="1.19.4"
     die "flatpak ${ver} is below required safe baseline - upgrade to >= ${min}"
   fi
 }

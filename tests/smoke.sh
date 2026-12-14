@@ -28,12 +28,13 @@ _make_repo() {
   chmod 700 "${root}/run"
   cp -a "${_dir}/adamas.sh" "${_dir}/lib" "${root}/repo/"
   : > "${root}/installed"
+  echo 1.18.6 > "${root}/version"
   cat > "${root}/bin/flatpak" <<'EOF'
 #!/usr/bin/env bash
 STUB_DIR="__ROOT__"
 log="${STUB_DIR}/flatpak.log"
 case "${1:-}" in
-  --version) echo "Flatpak 1.16.6" ;;
+  --version) echo "Flatpak $(cat "${STUB_DIR}/version")" ;;
   --installations) [[ ! -e "${STUB_DIR}/no-installations" ]] ;;
   info)
     if [[ "$2" == --show-metadata ]]; then
@@ -179,6 +180,19 @@ _persist_contract() {
   rm -rf "${home}/.a/b"
   printf '#!/bin/sh\n"%s" "$@"; exit 1\n' "$(command -v mkdir)" > "${root}/bin/mkdir"; chmod +x "${root}/bin/mkdir"
   _adamas "${root}" run app >/dev/null && [[ -d "${home}/.a/b" ]]
+}
+
+_floor_contract() {
+  local root="$1" ver
+  _make_repo "${root}"; echo org.example.App > "${root}/installed"
+  _conf "${root}" app 'APP_ID="org.example.App"'
+  for ver in 1.18.6 1.19.4 1.20.0; do
+    echo "${ver}" > "${root}/version"; _adamas "${root}" run app >/dev/null || return 1
+  done
+  for ver in 1.16.6 1.18.5 1.19.3; do
+    echo "${ver}" > "${root}/version"
+    grep -q 'below required safe baseline' <<< "$(_adamas "${root}" run app 2>&1)" || return 1
+  done
 }
 
 _portal_contract() {
@@ -334,6 +348,7 @@ _test "shipped configs are valid" _shipped_contract "${_tmpdir}/shipped"
 _section sandbox
 _test "run compiles flags, sanitizes env, resets portals" _run_contract "${_tmpdir}/run"
 _test "nested PERSIST gets its host mount point" _persist_contract "${_tmpdir}/persist"
+_test "flatpak below the Spawn escape fix is refused" _floor_contract "${_tmpdir}/floor"
 _test "one portal policy per app id" _portal_contract "${_tmpdir}/portal"
 
 _section route
